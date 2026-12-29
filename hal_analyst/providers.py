@@ -27,8 +27,15 @@ def _get_json(url, headers=None, timeout=20):
     )
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+            body = response.read().decode("utf-8")
+        try:
+            return json.loads(body)
+        except json.JSONDecodeError as error:
+            excerpt = body[:180].replace("\n", " ")
+            raise RuntimeError(
+                f"Data provider returned non-JSON content: {excerpt!r}"
+            ) from error
+    except (urllib.error.URLError, TimeoutError) as error:
         raise RuntimeError(f"Data provider request failed for {url}: {error}") from error
 
 

@@ -30,8 +30,16 @@ def run_analysis(force=False):
         store.upsert_daily_bars(daily)
         store.upsert_intraday_bars(intraday)
         evaluated = store.evaluate_matured_forecasts()
-        articles = fetch_news()
-        sentiment, sentiment_summary = score_news(articles)
+        news_warning = None
+        try:
+            articles = fetch_news()
+            sentiment, sentiment_summary = score_news(articles)
+        except RuntimeError as error:
+            news_warning = f"News analysis unavailable; forecast uses neutral news input. {error}"
+            logger.warning(news_warning)
+            articles = []
+            sentiment = 0.0
+            sentiment_summary = news_warning
         bars = store.daily_bars()
         prediction = forecast(bars, sentiment)
         created_at = datetime.now(timezone.utc).isoformat()
@@ -80,6 +88,7 @@ def run_analysis(force=False):
             "evaluations_added": evaluated,
             "model": prediction["model_name"],
             "rationale": rationale,
+            "warnings": [news_warning] if news_warning else [],
             "disclaimer": "Probabilistic research estimate, not financial advice or a guaranteed price.",
         }
         logger.info("Forecast: %s", json.dumps(result, sort_keys=True))
