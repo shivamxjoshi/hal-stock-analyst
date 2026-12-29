@@ -19,6 +19,8 @@ jobs:
   analyze:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      pages_enabled: ${{ steps.enable_pages.outputs.enabled }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,11 +31,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python -m hal_analyst.state_artifact restore
       - name: Enable Pages when not configured
+        id: enable_pages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh api "repos/${GITHUB_REPOSITORY}/pages" >/dev/null 2>&1; then
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/pages" --field build_type=workflow
+          if gh api "repos/${GITHUB_REPOSITORY}/pages" >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif gh api --method POST "repos/${GITHUB_REPOSITORY}/pages" --field build_type=workflow >/dev/null 2>&1; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::GitHub Pages could not be enabled by this workflow. Set the Pages source to GitHub Actions in repository settings."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Scheduled market analysis
         if: github.event_name == 'schedule'
@@ -67,6 +75,7 @@ jobs:
 
   deploy:
     needs: analyze
+    if: needs.analyze.outputs.pages_enabled == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

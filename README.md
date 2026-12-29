@@ -57,7 +57,7 @@ The workflow has 30-minute cron slots from 08:30 through 16:00 India time on wee
 3. Optionally add repository variables `OPENAI_MODEL` and `OPENAI_BASE_URL`.
 4. Run **HAL market analysis** manually once with `workflow_dispatch` to seed state.
 
-The workflow stores its SQLite database in one replaceable GitHub Actions artifact and restores it before each run. Its token has read-only artifact access; the upload action manages the artifact. The history is therefore tied to the repository's artifact retention and should be backed up for long-term use. Each successful workflow also deploys the static dashboard to `https://OWNER.github.io/REPOSITORY/`; GitHub Pages must use **GitHub Actions** as its publishing source.
+The workflow stores its SQLite database in one replaceable GitHub Actions artifact and restores it before each run. Its token has read-only artifact access; the upload action manages the artifact. The history is therefore tied to the repository's artifact retention and should be backed up for long-term use. Each successful workflow deploys the static dashboard to `https://OWNER.github.io/REPOSITORY/` once Pages is enabled. The workflow tries to configure Pages automatically; if repository permissions prevent it, set **Settings → Pages → Build and deployment → Source: GitHub Actions** once.
 
 ## MCP tools and output
 
