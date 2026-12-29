@@ -28,6 +28,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python -m hal_analyst.state_artifact restore
+      - name: Enable Pages when not configured
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api "repos/${GITHUB_REPOSITORY}/pages" >/dev/null 2>&1; then
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/pages" --field build_type=workflow
+          fi
       - name: Scheduled market analysis
         if: github.event_name == 'schedule'
         env:
