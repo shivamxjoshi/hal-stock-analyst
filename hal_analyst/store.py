@@ -40,6 +40,7 @@ class Store:
                 lower_price REAL NOT NULL,
                 upper_price REAL NOT NULL,
                 news_score REAL NOT NULL,
+                news_summary TEXT NOT NULL,
                 model_name TEXT NOT NULL,
                 rationale TEXT NOT NULL
             );
@@ -69,6 +70,10 @@ class Store:
                 ), 0)
                 WHERE reference_price = 0
                 """
+            )
+        if "news_summary" not in columns:
+            self.connection.execute(
+                "ALTER TABLE forecasts ADD COLUMN news_summary TEXT NOT NULL DEFAULT ''"
             )
         self.connection.commit()
 
@@ -120,7 +125,7 @@ class Store:
             """
             SELECT f.id, f.created_at, f.origin_date, f.reference_price,
                    f.direction_probability, f.expected_return, f.target_price,
-                   f.lower_price, f.upper_price, f.news_score, f.model_name,
+                   f.lower_price, f.upper_price, f.news_score, f.news_summary, f.model_name,
                    e.target_date, e.actual_return, e.direction_correct, e.brier_score
             FROM forecasts f LEFT JOIN evaluations e ON e.forecast_id = f.id
             ORDER BY f.id DESC LIMIT ?
@@ -141,11 +146,11 @@ class Store:
             INSERT INTO forecasts(
                 created_at, origin_date, symbol, reference_price,
                 direction_probability, expected_return, target_price, lower_price, upper_price,
-                news_score, model_name, rationale
+                news_score, news_summary, model_name, rationale
             ) VALUES(
                 :created_at, :origin_date, :symbol, :reference_price,
                 :direction_probability, :expected_return, :target_price, :lower_price, :upper_price,
-                :news_score, :model_name, :rationale
+                :news_score, :news_summary, :model_name, :rationale
             )
             """,
             forecast,

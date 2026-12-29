@@ -27,6 +27,7 @@ class StoreTests(unittest.TestCase):
                     "lower_price": 98,
                     "upper_price": 102,
                     "news_score": 0.2,
+                    "news_summary": "test summary",
                     "model_name": "test",
                     "rationale": "test",
                 }

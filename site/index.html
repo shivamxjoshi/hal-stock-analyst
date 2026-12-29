@@ -71,7 +71,7 @@
         <article class="card"><div class="metric-label">Indicative range (±1σ)</div><div id="range" class="metric-value">—</div></article>
       </div>
       <section class="card wide">
-        <h2>Five-year history · latest 180 sessions</h2>
+        <h2>Daily closing prices · latest 180 sessions (five-year source history)</h2>
         <svg id="chart" viewBox="0 0 960 260" role="img" aria-label="HAL historical daily closing prices"></svg>
         <div id="chart-dates" class="muted"></div>
       </section>
@@ -145,7 +145,7 @@
       setText("evaluated", `${performance.evaluated || 0} evaluated forecasts`);
       setText("brier", performance.brier_score == null ? "—" : Number(performance.brier_score).toFixed(3));
       setText("sentiment", `${Number(forecast.news_score) >= 0 ? "+" : ""}${Number(forecast.news_score).toFixed(2)}`);
-      setText("news-summary", forecast.rationale || "Sentiment summary unavailable.");
+      setText("news-summary", forecast.news_summary || "Sentiment summary unavailable.");
       setText("model", forecast.model_name || "—");
       setText("training", `${forecast.origin_date} · ${forecast.symbol}`);
       setText("disclaimer", data.disclaimer || "Research only; not investment advice.");

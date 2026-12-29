@@ -54,6 +54,7 @@ def run_analysis(force=False):
             "lower_price": prediction["lower_price"],
             "upper_price": prediction["upper_price"],
             "news_score": sentiment,
+            "news_summary": sentiment_summary,
             "model_name": prediction["model_name"],
             "rationale": rationale,
         }
