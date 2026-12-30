@@ -50,7 +50,7 @@ The MCP tools are `hal_run_analysis`, `hal_latest_forecast`, and `hal_forecast_p
 
 ## GitHub Actions
 
-The workflow has 30-minute cron slots from 08:30 through 16:00 India time on weekdays (`03:00`-`10:30` UTC). The application skips runs before 09:15 market open and at/after 15:30 close. GitHub scheduled workflows can be delayed or dropped during high load, so this is not a real-time feed.
+The workflow has 30-minute cron slots from 08:30 through 16:00 India time on weekdays (`03:00`-`10:30` UTC). The application skips runs before 09:15 market open and at/after 15:30 close. GitHub cron is UTC-based; scheduled events can be delayed or dropped during high load, so this is not a real-time feed. Verify actual starts in the repository's Actions tab; the schedule only applies to the default branch.
 
 1. Push this repository to GitHub and enable Actions.
 2. Optionally add repository secret `OPENAI_API_KEY`.

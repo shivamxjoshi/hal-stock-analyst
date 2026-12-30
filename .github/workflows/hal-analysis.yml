@@ -2,7 +2,7 @@ name: HAL market analysis
 
 on:
   schedule:
-    - cron: "0,30 3-10 * * 1-5"
+    - cron: "*/30 3-10 * * 1-5"
   workflow_dispatch:
 
 permissions:
