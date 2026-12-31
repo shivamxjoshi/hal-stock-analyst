@@ -7,7 +7,7 @@ This is an experimental analysis project, **not investment advice**. Stock price
 ## What it does
 
 - Uses Yahoo Finance chart data for historical daily and recent intraday bars. Yahoo's endpoint is unofficial and subject to availability, rate limits, and terms; use a licensed market-data provider before relying on it operationally.
-- Reads recent HAL-related headlines through GDELT. With `OPENAI_API_KEY`, an OpenAI-compatible chat-completions API evaluates headline sentiment; without a key, a transparent keyword lexicon is used. AI news scoring changes the technical model's log-odds modestly; it does not invent price targets. If news retrieval fails, the run reports a warning and uses neutral news sentiment rather than skipping the price model.
+- Reads recent HAL-related headlines through GDELT. With `GEMINI_API_KEY`, Gemini evaluates headline sentiment; `OPENAI_API_KEY` is used as an OpenAI-compatible fallback, and without an AI key a transparent keyword lexicon is used. AI news scoring changes the technical model's log-odds modestly; it does not invent price targets. If news retrieval fails, the run reports a warning and uses neutral news sentiment rather than skipping the price model.
 - Fits a regularized logistic regression on rolling 1/5/20-session returns, RSI, moving-average distances, volatility, and volume features using up to five years of observations. It outputs an up-day probability, expected price, and a one-standard-deviation indicative range.
 - Stores daily/intraday bars, forecast snapshots, and scored outcomes in SQLite. On each later run, forecasts are evaluated against the next observed session, so exchange holidays/weekends do not require hard-coded dates. The model retrains from the expanding history each run; performance metrics are tracked, not used to claim guaranteed accuracy.
 - Exposes forecast/run/performance tools through a local stdio MCP server (`python -m hal_analyst.mcp_server`).
@@ -53,9 +53,10 @@ The MCP tools are `hal_run_analysis`, `hal_latest_forecast`, and `hal_forecast_p
 The workflow has 30-minute cron slots from 08:30 through 16:00 India time on weekdays (`03:00`-`10:30` UTC). The application skips runs before 09:15 market open and at/after 15:30 close. GitHub cron is UTC-based; scheduled events can be delayed or dropped during high load, so this is not a real-time feed. Verify actual starts in the repository's Actions tab; the schedule only applies to the default branch.
 
 1. Push this repository to GitHub and enable Actions.
-2. Optionally add repository secret `OPENAI_API_KEY`.
-3. Optionally add repository variables `OPENAI_MODEL` and `OPENAI_BASE_URL`.
-4. Run **HAL market analysis** manually once with `workflow_dispatch` to seed state.
+2. Add repository secret `GEMINI_API_KEY` for Gemini AI analysis.
+3. Optionally add repository variables `GEMINI_MODEL` (default `gemini-2.5-flash`) and `GEMINI_BASE_URL`.
+4. Alternatively, configure `OPENAI_API_KEY` as a fallback and optionally set `OPENAI_MODEL` and `OPENAI_BASE_URL`.
+5. Run **HAL market analysis** manually once with `workflow_dispatch` to seed state.
 
 The workflow stores its SQLite database in one replaceable GitHub Actions artifact and restores it before each run. Its token has read-only artifact access; the upload action manages the artifact. The history is therefore tied to the repository's artifact retention and should be backed up for long-term use. Each successful workflow deploys the static dashboard to `https://OWNER.github.io/REPOSITORY/` once Pages is enabled. The workflow tries to configure Pages automatically; if repository permissions prevent it, set **Settings → Pages → Build and deployment → Source: GitHub Actions** once.
 
