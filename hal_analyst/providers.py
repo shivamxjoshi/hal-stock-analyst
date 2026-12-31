@@ -227,6 +227,45 @@ def _parse_sentiment_payload(content):
     return max(-1.0, min(1.0, score)), str(result["summary"]).strip()
 
 
+def _gemini_generate(model, body):
+    encoded_model = urllib.parse.quote(model, safe="")
+    request = urllib.request.Request(
+        f"{GEMINI_BASE_URL}/models/{encoded_model}:generateContent",
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "x-goog-api-key": GEMINI_API_KEY,
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        details = error.read().decode("utf-8", errors="replace")[:500]
+        raise RuntimeError(
+            f"Gemini API returned HTTP {error.code}: {details}"
+        ) from error
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"Gemini API request failed: {error}") from error
+
+
+def _available_gemini_flash_model():
+    payload = _get_json(
+        f"{GEMINI_BASE_URL}/models",
+        headers={"x-goog-api-key": GEMINI_API_KEY},
+    )
+    return next(
+        (
+            model["name"].removeprefix("models/")
+            for model in payload.get("models", [])
+            if "flash" in model.get("name", "").lower()
+            and "generateContent" in model.get("supportedGenerationMethods", [])
+        ),
+        None,
+    )
+
+
 def _score_with_gemini(headlines):
     system_instruction = (
         "Assess only the likely near-term sentiment of the provided news about "
@@ -248,18 +287,18 @@ def _score_with_gemini(headlines):
             "responseMimeType": "application/json",
         },
     }
-    model = urllib.parse.quote(GEMINI_MODEL, safe="")
-    request = urllib.request.Request(
-        f"{GEMINI_BASE_URL}/models/{model}:generateContent",
-        data=json.dumps(body).encode("utf-8"),
-        headers={
-            "x-goog-api-key": GEMINI_API_KEY,
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+    model = GEMINI_MODEL
+    try:
+        payload = _gemini_generate(model, body)
+    except RuntimeError as error:
+        if "HTTP 404" not in str(error):
+            raise
+        model = _available_gemini_flash_model()
+        if not model or model == GEMINI_MODEL:
+            raise RuntimeError(
+                f"{error}. No alternative Gemini Flash model is available for this API key."
+            ) from error
+        payload = _gemini_generate(model, body)
     candidates = payload.get("candidates") or []
     if not candidates:
         raise KeyError("candidates")
@@ -268,7 +307,10 @@ def _score_with_gemini(headlines):
     text = "".join(str(part.get("text", "")) for part in parts)
     if not text:
         raise KeyError("text")
-    return _parse_sentiment_payload(text)
+    score, summary = _parse_sentiment_payload(text)
+    if model != GEMINI_MODEL:
+        summary = f"{summary} (Gemini model: {model})"
+    return score, summary
 
 
 def _score_with_openai(headlines):

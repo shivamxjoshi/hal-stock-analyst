@@ -77,6 +77,39 @@ class NewsSentimentTests(unittest.TestCase):
         self.assertEqual(score, 0.4)
         self.assertEqual(summary, "Moderately positive news.")
 
+    def test_gemini_404_uses_available_flash_model(self):
+        response = {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {
+                                "text": '{"sentiment_score": 0.4, "summary": "Positive news."}'
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+        with (
+            patch("hal_analyst.providers.GEMINI_MODEL", "gemini-2.5-flash"),
+            patch(
+                "hal_analyst.providers._gemini_generate",
+                side_effect=[RuntimeError("Gemini API returned HTTP 404"), response],
+            ) as generate,
+            patch(
+                "hal_analyst.providers._available_gemini_flash_model",
+                return_value="gemini-3-flash-preview",
+            ),
+        ):
+            score, summary = _score_with_gemini(
+                [{"title": "HAL wins order", "source": "example", "published": ""}]
+            )
+
+        self.assertEqual(score, 0.4)
+        self.assertIn("Gemini model: gemini-3-flash-preview", summary)
+        self.assertEqual(generate.call_args_list[1].args[0], "gemini-3-flash-preview")
+
     def test_news_query_groups_or_terms_for_gdelt(self):
         with patch("hal_analyst.providers._get_json", return_value={"articles": []}) as get_json:
             with patch(
