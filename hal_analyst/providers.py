@@ -2,6 +2,7 @@ import json
 import math
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -250,24 +251,22 @@ def _gemini_generate(model, body):
         raise RuntimeError(f"Gemini API request failed: {error}") from error
 
 
-def _available_gemini_flash_model():
+def _available_gemini_flash_models():
     payload = _get_json(
         f"{GEMINI_BASE_URL}/models",
         headers={"x-goog-api-key": GEMINI_API_KEY},
     )
-    return next(
-        (
-            model["name"].removeprefix("models/")
-            for model in payload.get("models", [])
-            if "flash" in model.get("name", "").lower()
-            and not any(
-                capability in model.get("name", "").lower()
-                for capability in ("-tts", "-audio", "-image")
-            )
-            and "generateContent" in model.get("supportedGenerationMethods", [])
-        ),
-        None,
-    )
+    models = {
+        model["name"].removeprefix("models/")
+        for model in payload.get("models", [])
+        if "flash" in model.get("name", "").lower()
+        and not any(
+            capability in model.get("name", "").lower()
+            for capability in ("-tts", "-audio", "-image")
+        )
+        and "generateContent" in model.get("supportedGenerationMethods", [])
+    }
+    return sorted(models, key=lambda model: ("flash-lite" not in model, "preview" in model, model))
 
 
 def _score_with_gemini(headlines):
@@ -292,17 +291,42 @@ def _score_with_gemini(headlines):
         },
     }
     model = GEMINI_MODEL
+    payload = None
     try:
         payload = _gemini_generate(model, body)
     except RuntimeError as error:
-        if "HTTP 404" not in str(error):
+        error_text = str(error)
+        if not any(f"HTTP {status}" in error_text for status in (404, 429, 503)):
             raise
-        model = _available_gemini_flash_model()
-        if not model or model == GEMINI_MODEL:
-            raise RuntimeError(
-                f"{error}. No alternative Gemini Flash model is available for this API key."
-            ) from error
-        payload = _gemini_generate(model, body)
+        last_error = error
+        if "HTTP 503" in error_text or "HTTP 429" in error_text:
+            time.sleep(1)
+            try:
+                payload = _gemini_generate(model, body)
+            except RuntimeError as retry_error:
+                last_error = retry_error
+
+        if payload is None:
+            available_models = _available_gemini_flash_models()
+            alternatives = [name for name in available_models if name != GEMINI_MODEL][:3]
+            for candidate in alternatives:
+                try:
+                    payload = _gemini_generate(candidate, body)
+                except RuntimeError as fallback_error:
+                    last_error = fallback_error
+                    if not any(
+                        f"HTTP {status}" in str(fallback_error)
+                        for status in (400, 404, 429, 503)
+                    ):
+                        raise
+                    continue
+                model = candidate
+                break
+            else:
+                raise RuntimeError(
+                    f"Gemini request failed for {GEMINI_MODEL}; no available Flash model "
+                    f"succeeded: {last_error}"
+                ) from last_error
     candidates = payload.get("candidates") or []
     if not candidates:
         raise KeyError("candidates")

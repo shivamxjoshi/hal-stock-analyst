@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from hal_analyst.providers import (
     _parse_sentiment_payload,
-    _available_gemini_flash_model,
+    _available_gemini_flash_models,
     _score_with_gemini,
     fetch_news,
     lexical_news_sentiment,
@@ -96,11 +96,15 @@ class NewsSentimentTests(unittest.TestCase):
             patch("hal_analyst.providers.GEMINI_MODEL", "gemini-2.5-flash"),
             patch(
                 "hal_analyst.providers._gemini_generate",
-                side_effect=[RuntimeError("Gemini API returned HTTP 404"), response],
+                side_effect=[
+                    RuntimeError("Gemini API returned HTTP 404"),
+                    RuntimeError("Gemini API returned HTTP 503"),
+                    response,
+                ],
             ) as generate,
             patch(
-                "hal_analyst.providers._available_gemini_flash_model",
-                return_value="gemini-3-flash-preview",
+                "hal_analyst.providers._available_gemini_flash_models",
+                return_value=["gemini-3-flash-lite", "gemini-3-flash"],
             ),
         ):
             score, summary = _score_with_gemini(
@@ -108,8 +112,9 @@ class NewsSentimentTests(unittest.TestCase):
             )
 
         self.assertEqual(score, 0.4)
-        self.assertIn("Gemini model: gemini-3-flash-preview", summary)
-        self.assertEqual(generate.call_args_list[1].args[0], "gemini-3-flash-preview")
+        self.assertIn("Gemini model: gemini-3-flash", summary)
+        self.assertEqual(generate.call_args_list[1].args[0], "gemini-3-flash-lite")
+        self.assertEqual(generate.call_args_list[2].args[0], "gemini-3-flash")
 
     def test_model_discovery_skips_audio_and_image_flash_models(self):
         models = {
@@ -123,13 +128,20 @@ class NewsSentimentTests(unittest.TestCase):
                     "supportedGenerationMethods": ["generateContent"],
                 },
                 {
+                    "name": "models/gemini-3-flash-lite",
+                    "supportedGenerationMethods": ["generateContent"],
+                },
+                {
                     "name": "models/gemini-3-flash",
                     "supportedGenerationMethods": ["generateContent"],
                 },
             ]
         }
         with patch("hal_analyst.providers._get_json", return_value=models):
-            self.assertEqual(_available_gemini_flash_model(), "gemini-3-flash")
+            self.assertEqual(
+                _available_gemini_flash_models(),
+                ["gemini-3-flash-lite", "gemini-3-flash"],
+            )
 
     def test_news_query_groups_or_terms_for_gdelt(self):
         with patch("hal_analyst.providers._get_json", return_value={"articles": []}) as get_json:
