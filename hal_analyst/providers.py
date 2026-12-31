@@ -260,6 +260,10 @@ def _available_gemini_flash_model():
             model["name"].removeprefix("models/")
             for model in payload.get("models", [])
             if "flash" in model.get("name", "").lower()
+            and not any(
+                capability in model.get("name", "").lower()
+                for capability in ("-tts", "-audio", "-image")
+            )
             and "generateContent" in model.get("supportedGenerationMethods", [])
         ),
         None,

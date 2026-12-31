@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from hal_analyst.providers import (
     _parse_sentiment_payload,
+    _available_gemini_flash_model,
     _score_with_gemini,
     fetch_news,
     lexical_news_sentiment,
@@ -109,6 +110,26 @@ class NewsSentimentTests(unittest.TestCase):
         self.assertEqual(score, 0.4)
         self.assertIn("Gemini model: gemini-3-flash-preview", summary)
         self.assertEqual(generate.call_args_list[1].args[0], "gemini-3-flash-preview")
+
+    def test_model_discovery_skips_audio_and_image_flash_models(self):
+        models = {
+            "models": [
+                {
+                    "name": "models/gemini-2.5-flash-preview-tts",
+                    "supportedGenerationMethods": ["generateContent"],
+                },
+                {
+                    "name": "models/gemini-3-flash-image",
+                    "supportedGenerationMethods": ["generateContent"],
+                },
+                {
+                    "name": "models/gemini-3-flash",
+                    "supportedGenerationMethods": ["generateContent"],
+                },
+            ]
+        }
+        with patch("hal_analyst.providers._get_json", return_value=models):
+            self.assertEqual(_available_gemini_flash_model(), "gemini-3-flash")
 
     def test_news_query_groups_or_terms_for_gdelt(self):
         with patch("hal_analyst.providers._get_json", return_value={"articles": []}) as get_json:
