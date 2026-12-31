@@ -26,6 +26,11 @@
     .eyebrow, .muted, .timestamp { color: var(--muted); font-size: .88rem; }
     .eyebrow { text-transform: uppercase; letter-spacing: .12em; font-weight: 700; }
     .timestamp { text-align: right; }
+    .header-actions { display: grid; justify-items: end; gap: 8px; }
+    .run-button { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #65e0ad; border-radius: 9px; padding: 11px 16px; background: #56d6a0; color: #101923; font: inherit; font-weight: 700; text-decoration: none; }
+    .run-button:hover { background: #76e7b6; }
+    .run-button:focus-visible { outline: 3px solid #e7eef5; outline-offset: 3px; }
+    .action-hint { max-width: 260px; text-align: right; font-size: .78rem; }
     main { padding-bottom: 36px; }
     .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px; min-width: 0; }
@@ -47,6 +52,8 @@
     @media (max-width: 760px) {
       header { align-items: start; flex-direction: column; }
       .timestamp { text-align: left; }
+      .header-actions { justify-items: start; }
+      .action-hint { text-align: left; }
       .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 420px) { .grid { grid-template-columns: 1fr; } }
@@ -59,7 +66,17 @@
       <h1>HAL Stock Analyst</h1>
       <div class="muted">Hindustan Aeronautics Limited · NSE: HAL</div>
     </div>
-    <div id="updated" class="timestamp">Loading latest analysis…</div>
+    <div class="header-actions">
+      <a
+        class="run-button"
+        href="https://github.com/shivamxjoshi/hal-stock-analyst/actions/workflows/hal-analysis.yml"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Open the HAL market analysis workflow on GitHub"
+      >Run analysis</a>
+      <div class="muted action-hint">Opens GitHub Actions. Sign in, then select “Run workflow”.</div>
+      <div id="updated" class="timestamp">Loading latest analysis…</div>
+    </div>
   </header>
   <main>
     <div id="message" class="card">Loading public analysis data…</div>
