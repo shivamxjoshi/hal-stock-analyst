@@ -83,7 +83,7 @@ def fetch_yahoo_bars(range_, interval):
     return _bars_from_chart(results[0])
 
 
-def fetch_news():
+def _fetch_gdelt_news():
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=2)
     query = urllib.parse.urlencode(
@@ -109,6 +109,54 @@ def fetch_news():
         for article in articles
         if article.get("title")
     ]
+
+
+def _fetch_yahoo_news():
+    query = urllib.parse.urlencode(
+        {"q": "Hindustan Aeronautics HAL.NS", "newsCount": 30, "quotesCount": 0}
+    )
+    payload = _get_json(f"https://query1.finance.yahoo.com/v1/finance/search?{query}")
+    articles = []
+    for article in payload.get("news", []):
+        title = str(article.get("title", "")).strip()
+        if not title:
+            continue
+        published = ""
+        timestamp = article.get("providerPublishTime")
+        if timestamp is not None:
+            published = datetime.fromtimestamp(
+                float(timestamp), timezone.utc
+            ).isoformat()
+        articles.append(
+            {
+                "title": title,
+                "url": str(article.get("link", "")),
+                "source": str(article.get("publisher", "")),
+                "published": published,
+            }
+        )
+    return articles
+
+
+def fetch_news():
+    gdelt_error = None
+    try:
+        articles = _fetch_gdelt_news()
+        if articles:
+            return articles
+    except RuntimeError as error:
+        gdelt_error = error
+
+    try:
+        return _fetch_yahoo_news()
+    except (RuntimeError, ValueError, OverflowError) as error:
+        if gdelt_error:
+            raise RuntimeError(
+                f"GDELT news unavailable: {gdelt_error}; Yahoo Finance fallback failed: {error}"
+            ) from error
+        raise RuntimeError(
+            f"GDELT returned no headlines; Yahoo Finance fallback failed: {error}"
+        ) from error
 
 
 def lexical_news_sentiment(articles):

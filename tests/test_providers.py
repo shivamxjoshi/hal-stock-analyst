@@ -79,7 +79,11 @@ class NewsSentimentTests(unittest.TestCase):
 
     def test_news_query_groups_or_terms_for_gdelt(self):
         with patch("hal_analyst.providers._get_json", return_value={"articles": []}) as get_json:
-            self.assertEqual(fetch_news(), [])
+            with patch(
+                "hal_analyst.providers._fetch_yahoo_news",
+                return_value=[{"title": "HAL news"}],
+            ):
+                self.assertEqual(fetch_news(), [{"title": "HAL news"}])
 
         query = get_json.call_args.args[0].split("?", 1)[1]
         parameters = urllib.parse.parse_qs(query)
@@ -87,6 +91,29 @@ class NewsSentimentTests(unittest.TestCase):
             parameters["query"][0],
             '("Hindustan Aeronautics" OR "HAL India" OR "HAL.NS")',
         )
+
+    def test_yahoo_news_is_used_when_gdelt_is_rate_limited(self):
+        yahoo_response = {
+            "news": [
+                {
+                    "title": "HAL wins aircraft order",
+                    "link": "https://example.test/hal",
+                    "publisher": "Example News",
+                    "providerPublishTime": 1798736400,
+                }
+            ]
+        }
+        with patch(
+            "hal_analyst.providers._fetch_gdelt_news",
+            side_effect=RuntimeError("HTTP Error 429: Too Many Requests"),
+        ), patch("hal_analyst.providers._get_json", return_value=yahoo_response) as get_json:
+            articles = fetch_news()
+
+        self.assertEqual(articles[0]["title"], "HAL wins aircraft order")
+        self.assertEqual(articles[0]["source"], "Example News")
+        self.assertEqual(articles[0]["url"], "https://example.test/hal")
+        self.assertTrue(articles[0]["published"].startswith("2026-12-31"))
+        self.assertIn("query1.finance.yahoo.com/v1/finance/search", get_json.call_args.args[0])
 
 
 if __name__ == "__main__":
