@@ -5,6 +5,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -138,6 +139,41 @@ def _fetch_yahoo_news():
     return articles
 
 
+def _fetch_google_news():
+    query = urllib.parse.urlencode(
+        {
+            "q": '("Hindustan Aeronautics" OR "HAL India" OR "HAL.NS") when:7d',
+            "hl": "en-IN",
+            "gl": "IN",
+            "ceid": "IN:en",
+        }
+    )
+    request = urllib.request.Request(
+        f"https://news.google.com/rss/search?{query}",
+        headers={"User-Agent": "hal-stock-analyst/0.1"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            feed = ET.fromstring(response.read())
+    except (urllib.error.URLError, TimeoutError, ET.ParseError) as error:
+        raise RuntimeError(f"Google News RSS request failed: {error}") from error
+
+    articles = []
+    for item in feed.findall(".//item"):
+        title = (item.findtext("title") or "").strip()
+        if not title:
+            continue
+        articles.append(
+            {
+                "title": title,
+                "url": (item.findtext("link") or "").strip(),
+                "source": (item.findtext("source") or "").strip(),
+                "published": (item.findtext("pubDate") or "").strip(),
+            }
+        )
+    return articles
+
+
 def fetch_news():
     gdelt_error = None
     try:
@@ -147,16 +183,24 @@ def fetch_news():
     except RuntimeError as error:
         gdelt_error = error
 
+    yahoo_error = None
     try:
-        return _fetch_yahoo_news()
+        articles = _fetch_yahoo_news()
+        if articles:
+            return articles
     except (RuntimeError, ValueError, OverflowError) as error:
+        yahoo_error = error
+
+    try:
+        return _fetch_google_news()
+    except RuntimeError as google_error:
+        failures = []
         if gdelt_error:
-            raise RuntimeError(
-                f"GDELT news unavailable: {gdelt_error}; Yahoo Finance fallback failed: {error}"
-            ) from error
-        raise RuntimeError(
-            f"GDELT returned no headlines; Yahoo Finance fallback failed: {error}"
-        ) from error
+            failures.append(f"GDELT failed: {gdelt_error}")
+        if yahoo_error:
+            failures.append(f"Yahoo Finance failed: {yahoo_error}")
+        failures.append(f"Google News failed: {google_error}")
+        raise RuntimeError("; ".join(failures)) from google_error
 
 
 def lexical_news_sentiment(articles):

@@ -115,6 +115,22 @@ class NewsSentimentTests(unittest.TestCase):
         self.assertTrue(articles[0]["published"].startswith("2026-12-31"))
         self.assertIn("query1.finance.yahoo.com/v1/finance/search", get_json.call_args.args[0])
 
+    def test_google_news_is_used_when_other_sources_have_no_headlines(self):
+        google_articles = [
+            {
+                "title": "HAL receives new aircraft order",
+                "url": "https://example.test/hal",
+                "source": "Example News",
+                "published": "Wed, 31 Dec 2026 10:00:00 GMT",
+            }
+        ]
+        with (
+            patch("hal_analyst.providers._fetch_gdelt_news", return_value=[]),
+            patch("hal_analyst.providers._fetch_yahoo_news", return_value=[]),
+            patch("hal_analyst.providers._fetch_google_news", return_value=google_articles),
+        ):
+            self.assertEqual(fetch_news(), google_articles)
+
 
 if __name__ == "__main__":
     unittest.main()
