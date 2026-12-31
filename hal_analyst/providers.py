@@ -88,7 +88,7 @@ def fetch_news():
     start = end - timedelta(days=2)
     query = urllib.parse.urlencode(
         {
-            "query": '"Hindustan Aeronautics" OR "HAL India" OR "HAL.NS"',
+            "query": '("Hindustan Aeronautics" OR "HAL India" OR "HAL.NS")',
             "mode": "ArtList",
             "format": "json",
             "maxrecords": 30,

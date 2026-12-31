@@ -1,10 +1,12 @@
 import json
 import unittest
+import urllib.parse
 from unittest.mock import patch
 
 from hal_analyst.providers import (
     _parse_sentiment_payload,
     _score_with_gemini,
+    fetch_news,
     lexical_news_sentiment,
 )
 
@@ -74,6 +76,17 @@ class NewsSentimentTests(unittest.TestCase):
 
         self.assertEqual(score, 0.4)
         self.assertEqual(summary, "Moderately positive news.")
+
+    def test_news_query_groups_or_terms_for_gdelt(self):
+        with patch("hal_analyst.providers._get_json", return_value={"articles": []}) as get_json:
+            self.assertEqual(fetch_news(), [])
+
+        query = get_json.call_args.args[0].split("?", 1)[1]
+        parameters = urllib.parse.parse_qs(query)
+        self.assertEqual(
+            parameters["query"][0],
+            '("Hindustan Aeronautics" OR "HAL India" OR "HAL.NS")',
+        )
 
 
 if __name__ == "__main__":
